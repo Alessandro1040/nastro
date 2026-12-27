@@ -182,9 +182,11 @@ di Raedius Productions in una lista cercabile, con **Ascolta** per sentire il br
 prima, **+ Alle tracce** per aggiungerlo, **Al posto dell'audio** per cambiare brano
 tenendo il progetto e **Componi la scena** per portarlo fino ai livelli.
 
-**Export.** Risoluzione e fps si scelgono nel pannello. Registra riporta la
-timeline all'inizio, sospende il loop e si ferma da sola alla fine: il file esce
-in WebM (VP9 + Opus), che è il formato in cui MediaRecorder scrive.
+**Export.** Risoluzione e fps si scelgono nel pannello, poi due pulsanti: **Registra**
+(lo stesso del trasporto sotto il palco: riporta la timeline all'inizio, sospende il
+loop e si ferma da sola alla fine, e il file esce in WebM, VP9 + Opus, che è il formato
+in cui MediaRecorder scrive) e **Pubblica su YouTube**, che apre `pubblica.html` dove
+quel file si carica. Sotto, **Azzera tutto** svuota il progetto.
 
 ## Come funziona
 
@@ -267,6 +269,8 @@ schermo) e diventa un livello in fusione Schermo. I crediti restano al canale.
 
 ```
 index.html                 l'app: CSS, markup, Web Audio, shader, export
+pubblica.html              il gradino dopo: video, titolo, descrizione, tag e
+                           caricamento sul canale (o scheda .txt per Studio)
 demo/cover.jpg             la cover: la variante «(1)» dell'opera della Remixes
                            Collection Vol. 3 (1200×1200)
 demo/sfondo.jpg            il fondale sfocato che le sta dietro (1280×720)
@@ -370,6 +374,102 @@ La registrazione gira in tempo reale: se il computer arranca, il file arranca co
 lui. La scia e il ping-pong costano memoria in proporzione a risoluzione e numero
 di livelli: a 1080p con molti livelli conviene 720p. L'effetto Velocità agisce solo
 sui video (sulle immagini non c'è nulla da accelerare) e non tocca l'audio.
+
+
+## Il ponte con il sito (`archivio.html` → studio e pubblica)
+
+Le card dell'archivio del sito (`sito-beat/archivio.html`) hanno due tasti che si
+vedono **solo sul computer locale** — `127.0.0.1`, `localhost` o `[::1]` — e non
+online: **Make the video** e **YouTube pack**. Non copiano niente a mano, passano i
+dati nell'indirizzo:
+
+```
+index.html?sito=http://127.0.0.1:7862/&brano=assets/audio/lavori/x.mp3&scena=1
+pubblica.html?etichetta=FREE&artisti=…&nome=…&anno=…&produttori=…&bpm=…&chiave=…&componi=1
+```
+
+* `sito` è l'indirizzo da cui si arriva (`http://127.0.0.1:7862/`), `brano` il
+  percorso dell'anteprima **relativo al sito**: `apriDalSito()` legge il catalogo
+  del sito, ritrova il brano per quel percorso e lo sceglie. Se non lo trova lo
+  dice e lascia sceglierlo a mano.
+* `scena=1` chiede la scena già montata: copertina, fondale sfocato e audio nella
+  pila dei livelli, pronti per *Registra*.
+* **Make the video** compare solo sulle card dei lavori che sul canale non ci
+  sono ancora (nell'elenco `youtube` vuoto): se il video è già uscito la card lo
+  mostra come *Video on YouTube* — o *Video on Instagram*, per chi è nato lì — e
+  lo studio del video non serve.
+* I parametri del modulo sono gli stessi nomi dei campi (`artisti`, `nome`,
+  `anno`, `produttori`, `bpm`, `chiave`); `etichetta` è la tag in cima (`FREE`,
+  `HARD`, …) e c'è solo quando il lavoro ce l'ha. `componi=1` scrive subito titolo
+  e descrizione, come **Componi la scheda**.
+
+Il tasto `In the shop` della card porta invece alla pagina del brano sul sito, e
+`Video on YouTube` al video — ma solo quando è provato che il video è del brano
+(vedi `LEGGIMI.md` del sito, `_video_del_lavoro`): meglio nessun link che un video
+che porta da un'altra parte.
+
+Lo studio e la consegna girano sulla stessa porta, `7870`:
+
+```
+python3 strumenti/serve.py
+```
+
+## Da qui a YouTube
+
+`pubblica.html` è la pagina che manca fra la registrazione e il canale: un video,
+tre campi, un pulsante. **Non** è lo studio — quello resta in `index.html` — e non
+tocca livelli, effetti né tracce.
+
+```
+python3 strumenti/serve.py        # serve a entrambe le pagine
+# http://127.0.0.1:7870/          lo studio
+# http://127.0.0.1:7870/pubblica.html   la consegna
+```
+
+1. **Il video.** Trascini il WebM uscito da *Registra* (o un MP4) sul riquadro e lo
+   vedi subito, con durata e peso. Il titolo nasce dal nome del file, se il campo è
+   ancora vuoto.
+2. **Il modulo type beat.** Se il video è un type beat i campi non si scrivono, si
+   scelgono: etichetta (`FREE`, `HARD`, `DARK`, `CINEMATIC`, `MELODIC`,
+   `INSTRUMENTAL`, `LOFI`, `METAL`, `SCRATCHED HOOK`), artisti separati da « x »
+   (o da virgola, o da `&`), genere, nome del brano, anno, produttori, BPM e
+   chiave. Il titolo esce nella forma che il canale usa da sempre —
+
+   `[HARD] Chris Webby x DMX x Eminem Type Beat 2026 "War" (Prod. Raedius & Jotunn)`
+
+   — con l'anteprima che si aggiorna mentre scrivi e il conto dei 100 caratteri
+   nello stato del blocco. **Componi la scheda** scrive titolo e descrizione (le
+   righe «●», poi `BPM:` e `KEY:`, `Usage:`, le due `♠️`) e **aggiunge** i tag
+   senza toccare i tuoi — `<artista> type beat <anno>`, `<genere> type beat
+   <anno>`, il nome del brano, `rap instrumental <anno>` — fermandosi da solo
+   prima dei 500 caratteri. Sotto *Le righe della descrizione* stanno `Buy`,
+   `Original Artwork` e `Original Sample`: vuote restano quelle di sempre, e un
+   BPM o una chiave mancanti diventano `?`, come nelle descrizioni vecchie. Il
+   modulo vive in `localStorage` come la scheda, e il nome del brano si prende dal
+   nome del file se è ancora vuoto.
+3. **La scheda.** Titolo (100 caratteri), descrizione (5.000), tag separati da
+   virgola (500 caratteri in tutto, doppioni tolti), visibilità e categoria. I
+   contatori sono sopra ogni campo e diventano rossi quando sfori; la scheda resta
+   in `localStorage`, quindi alla riapertura la ritrovi.
+4. **La consegna.** Due vie, e la prima non chiede niente a nessuno:
+   **Scarica la scheda .txt** (o **Copia**) scrive un file di testo con i campi in
+   chiaro, da incollare in YouTube Studio caricando il video a mano. La seconda via
+   è il caricamento vero: **Collega Google** e poi **Carica su YouTube**.
+
+Per il caricamento serve una volta sola un **Client ID OAuth** di tipo
+*Applicazione web* (Google Cloud → Credenziali), con `http://127.0.0.1:7870` fra le
+origini autorizzate: si incolla nel campo e resta nel browser. Da lì la pagina parla
+con due soli servizi, `accounts.google.com/gsi/client` per l'accesso e
+`www.googleapis.com/upload/youtube/v3/videos` per il file, con la sessione
+*resumable* di YouTube: un `POST` coi metadati che risponde con l'indirizzo della
+sessione, e un `PUT` che manda il video dicendo a che punto è. Ogni caricamento costa
+circa 1.600 unità delle 10.000 giornaliere di quota, quindi sei video al giorno; il
+video parte **privato** salvo che tu scelga altro, e il link arriva appena finisce.
+
+Due cose che vale la pena sapere: da `file://` l'accesso Google non funziona (Google
+vuole un'origine `http`), quindi la pagina va aperta dal server; e un canale nuovo
+può non avere i caricamenti via API abilitati — in quel caso YouTube risponde 403 e
+la pagina lo dice, con la scheda ancora lì da scaricare.
 
 
 ## Pubblicazione

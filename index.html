@@ -279,6 +279,8 @@
   }
   .nota{font-size:.71rem;line-height:1.55;color:var(--muto);margin:10px 0 0}
   .nota b{color:var(--dim);font-weight:500}
+  .nota a{color:var(--accento-hi);border-bottom:1px solid rgba(255,122,92,.45)}
+  .nota a b{color:inherit}
   .desc{
     margin:10px 0 12px;padding-left:10px;border-left:2px solid var(--bordo-2);
     font-size:.74rem;line-height:1.55;color:var(--muto);
@@ -684,6 +686,7 @@
     </nav>
     <div class="barra__destra">
       <span class="pill" id="pill-stato"><i></i><span id="pill-testo">in attesa dei file</span></span>
+      <a href="pubblica.html">Pubblica su YouTube →</a>
       <a href="http://127.0.0.1:8080/progetti.html">← Progetti</a>
     </div>
   </div>
@@ -1163,8 +1166,9 @@
           </select>
         </label>
         <p class="nota">
-          Premendo <b>Registra</b> la timeline torna all'inizio, il loop si sospende e la
-          registrazione si ferma da sola alla fine della traccia. Salva video + audio in
+          <b>Registra</b> — qui sotto o nel trasporto del palco, è lo stesso comando — riporta
+          la timeline all'inizio, sospende il loop e si ferma da sola alla fine della
+          traccia: il file arriva nella cartella dei download. Salva video + audio in
           <b>WebM</b> (MP4 dove il browser lo preferisce). Per un MP4 universale:
           <code>ffmpeg -i nastro.webm -c:v libx264 -c:a aac out.mp4</code>.
           <br>
@@ -1172,8 +1176,15 @@
           4K, quindi la neve ci sta dentro senza ingrandirla. Ogni passaggio della catena
           costa quattro volte 1080p: se la scena scatta, scendi a 1080p per montare e
           risali a 2160p solo per registrare.
+          <br>
+          Il file registrato lo porta in canale <a href="pubblica.html"><b>Pubblica su
+          YouTube</b></a>: titolo, descrizione, tag e caricamento, senza passare da Studio.
         </p>
-        <button class="btn btn--piccolo" id="btn-azzera" style="width:100%;margin-top:12px">Azzera tutto</button>
+        <div class="fila" style="margin-top:12px">
+          <button class="btn btn--piccolo btn--registra" id="btn-registra-export" type="button" disabled>● Registra</button>
+          <a class="btn btn--piccolo btn--pieno" href="pubblica.html">Pubblica su YouTube →</a>
+        </div>
+        <button class="btn btn--piccolo btn--fantasma" id="btn-azzera" style="width:100%;margin-top:8px">Azzera tutto</button>
       </section>
 
     </aside>
@@ -1651,6 +1662,7 @@
 
     selRisoluzione: $("#sel-risoluzione"),
     selFps: $("#sel-fps"),
+    registraExport: $("#btn-registra-export"),
     btnAzzera: $("#btn-azzera"),
     vassoio: $("#vassoio")
   };
@@ -3459,6 +3471,7 @@
     dom.play.disabled = !qualcosa;
     dom.prova.disabled = !stato.livelli.length;
     dom.registra.disabled = !stato.livelli.length;
+    if (dom.registraExport) dom.registraExport.disabled = !stato.livelli.length;
     const totale = durataTotale();
     dom.tempo.textContent = orologio(stato.t) + " / " + orologio(totale);
     if (!trascinandoRicerca) {
@@ -5453,11 +5466,20 @@
     return Math.round(Math.min(80000000, Math.max(1500000, pixel * 0.18)));
   }
 
+  /* I due pulsanti di registrazione — quello del trasporto e quello in Export —
+     sono lo stesso comando: si accendono insieme e cambiano parola insieme. */
+  function mostraRegistrazione(attivo) {
+    [dom.registra, dom.registraExport].forEach(function (bottone) {
+      if (!bottone) return;
+      bottone.classList.toggle("is-attivo", attivo);
+      bottone.textContent = attivo ? "■ Ferma" : "● Registra";
+    });
+  }
+
   function fermaRegistrazione() {
     if (!stato.registrando || !registratore) return;
     stato.registrando = false;
-    dom.registra.classList.remove("is-attivo");
-    dom.registra.textContent = "● Registra";
+    mostraRegistrazione(false);
     try { registratore.stop(); } catch (errore) { /* già fermo */ }
     if (destinazione && master) {
       try { master.disconnect(destinazione); } catch (errore) { /* già staccata */ }
@@ -5538,16 +5560,14 @@
     };
 
     stato.registrando = true;
-    dom.registra.classList.add("is-attivo");
-    dom.registra.textContent = "■ Ferma";
+    mostraRegistrazione(true);
     segnala("registro a " + stato.risoluzione + "p…", "busy");
     try {
       registratore.start(250);
     } catch (errore) {
       console.error(errore);
       stato.registrando = false;
-      dom.registra.classList.remove("is-attivo");
-      dom.registra.textContent = "● Registra";
+      mostraRegistrazione(false);
       avviso("Il registratore non parte: " + errore.message, true);
       return;
     }
@@ -6568,6 +6588,41 @@
       dom.btnSitoSostituisci.disabled = !branoSito;
       dom.btnSitoComponi.disabled = !branoSito;
     }
+  }
+
+  /* ---------------------------------------------- dall'archivio del sito --- */
+  /* Il tasto «Make the video» delle card di archivio.html apre lo studio con il
+     brano già scelto e la scena già montata:
+
+       index.html?sito=http://127.0.0.1:7862/&brano=assets/audio/lavori/x.mp3&scena=1
+
+     `brano` è il percorso del file audio: è la chiave con cui il catalogo
+     riconosce un brano (il titolo e la copertina possono cambiare, il file no).
+     `scena` monta subito copertina, fondale sfocato e audio, come il tasto
+     «Componi la scena». Gli stems (808, kick…) e il MIDI non viaggiano per
+     indirizzo: si aggiungono qui, in *Componi*, con «+ Mix o stems» e il menù
+     del controllo — è la stessa scena, con più file dentro. */
+  async function apriDalSito() {
+    const parametri = new URLSearchParams(location.search);
+    const audio = (parametri.get("brano") || "").trim();
+    if (!audio) return false;
+    const sito = (parametri.get("sito") || "").trim();
+    if (sito) dom.sitoUrl.value = sito;
+    segnala("l'archivio ha chiesto un brano…", "busy");
+    await leggiCatalogoSito();
+    const brano = elencoSito.find(function (voce) { return voce.audio === audio; });
+    if (!brano) {
+      avviso("«" + audio + "» non è nel catalogo del sito: scegli il brano a mano.", true);
+      return false;
+    }
+    scegliBranoSito(brano);
+    if (!parametri.get("scena")) return true;
+    await caricaBranoSito(brano, true, false);
+    /* La scena si monta più in basso nella pagina: senza questo si resta a
+       guardare la testata e sembra che non sia successo niente. */
+    const pila = document.getElementById("componi");
+    if (pila && pila.scrollIntoView) pila.scrollIntoView({ block: "start" });
+    return true;
   }
 
   /* ------------------------------------------------------------ composizione --- */
@@ -7647,6 +7702,7 @@
       segnala("colpo di prova", "busy");
     });
     dom.registra.addEventListener("click", avviaRegistrazione);
+    if (dom.registraExport) dom.registraExport.addEventListener("click", avviaRegistrazione);
 
     dom.loop.addEventListener("change", function () {
       stato.loop = dom.loop.checked;
@@ -7992,6 +8048,14 @@
     disegnaOnda(0);
     etichettaPlay();
     requestAnimationFrame(ciclo);
+
+    /* Per ultima cosa: l'archivio del sito può aver chiesto un brano preciso
+       (?brano=…&scena=1, il tasto «Make the video»). Se non c'è, non fa niente. */
+    apriDalSito().catch(function (errore) {
+      console.error(errore);
+      avviso("Il brano chiesto dall'archivio non si è aperto: " +
+        (errore.message || errore), true);
+    });
   }
 
   avvia();

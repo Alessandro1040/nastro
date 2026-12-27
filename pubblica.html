@@ -1,0 +1,1503 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nastro · da qui a YouTube</title>
+<meta name="description" content="Il gradino che manca a Nastro: prendi il video registrato, scrivi titolo, descrizione e tag, e caricalo sul canale senza passare da YouTube Studio.">
+<meta name="theme-color" content="#0f1011">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='2' fill='%230f1011'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='%23e0553c' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23f2ece4'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;500&family=Cormorant+SC:wght@500&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  /* ==========================================================================
+     NASTRO  -  DA QUI A YOUTUBE
+     Una pagina sola, un compito solo: il video che esce da Nastro, tre campi
+     (titolo, descrizione, tag) e il caricamento sul canale con l'API di YouTube.
+     La scheda si può scaricare anche senza collegare niente: in quel caso è un
+     .txt da incollare in Studio. Stessa palette dello studio a livelli.
+     ========================================================================== */
+  :root{
+    --fondo:#0f1011;
+    --fondo-2:#17181a;
+    --pannello:#1c1d20;
+    --pannello-2:#232428;
+    --bordo:#2c2e32;
+    --bordo-2:#3d4045;
+    --testo:#f2ece4;
+    --dim:#b8b2a9;
+    --muto:#8a857d;
+    --accento:#e0553c;
+    --accento-hi:#ff7a5c;
+    --accento-soft:rgba(224,85,60,.14);
+    --ok:#6fbf73;
+    --serif:"Cormorant Garamond","Iowan Old Style",Georgia,"Times New Roman",serif;
+    --maiuscoletto:"Cormorant SC","Cormorant Garamond",Georgia,serif;
+    --sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --raggio:2px;
+    --testata:74px;
+    --ease:cubic-bezier(.22,.61,.36,1);
+  }
+  *,*::before,*::after{box-sizing:border-box}
+  html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+  body{
+    margin:0;background:var(--fondo);color:var(--testo);
+    font-family:var(--sans);font-size:16px;line-height:1.65;
+    -webkit-font-smoothing:antialiased;overflow-x:hidden;
+  }
+  img,video,canvas{max-width:100%;display:block}
+  a{color:inherit;text-decoration:none}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+  input,select,textarea{font:inherit;color:inherit}
+  ::selection{background:var(--accento);color:#fff}
+  :focus-visible{outline:2px solid var(--accento);outline-offset:3px}
+  h1,h2,h3{font-family:var(--serif);font-weight:500;line-height:1.12;margin:0;letter-spacing:.01em}
+  p{margin:0 0 1em;color:var(--dim)}
+  code{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:.9em;color:var(--dim)}
+  [hidden]{display:none!important}
+  /* --- testata fissa ------------------------------------------------------- */
+  .barra{
+    position:sticky;top:0;z-index:60;
+    background:rgba(15,16,17,.88);
+    backdrop-filter:saturate(140%) blur(10px);
+    border-bottom:1px solid var(--bordo);
+  }
+  .barra__interno{
+    max-width:1240px;margin:0 auto;padding:0 clamp(16px,3vw,34px);
+    min-height:var(--testata);display:flex;align-items:center;gap:clamp(14px,3vw,40px);
+  }
+  .marchio{display:flex;align-items:center;gap:12px;margin-right:auto}
+  .marchio__pallino{
+    width:14px;height:14px;border-radius:50%;flex:0 0 auto;
+    background:var(--accento);box-shadow:0 0 0 4px var(--accento-soft),0 0 18px rgba(224,85,60,.55);
+  }
+  .marchio__testo{
+    font-family:var(--maiuscoletto);text-transform:uppercase;letter-spacing:.2em;
+    font-size:.95rem;line-height:1.1;
+  }
+  .marchio__testo small{
+    display:block;font-family:var(--sans);letter-spacing:.16em;font-size:.56rem;
+    color:var(--muto);margin-top:3px;
+  }
+  .nav{display:flex;align-items:center;gap:clamp(10px,2vw,26px)}
+  .nav a{
+    font-family:var(--maiuscoletto);text-transform:uppercase;letter-spacing:.2em;
+    font-size:.7rem;color:var(--dim);padding:6px 0;
+    border-bottom:1px solid transparent;transition:all .28s var(--ease);
+  }
+  .nav a:hover{color:var(--testo)}
+  .nav a.is-attivo{color:var(--accento);border-color:var(--accento)}
+  .pill{
+    display:inline-flex;align-items:center;gap:8px;
+    padding:6px 12px;border-radius:999px;border:1px solid var(--bordo);
+    background:var(--pannello);font-size:.7rem;letter-spacing:.05em;color:var(--dim);
+    white-space:nowrap;
+  }
+  .pill i{width:7px;height:7px;border-radius:50%;background:var(--bordo-2);display:inline-block}
+  .pill.is-ok i{background:var(--ok);box-shadow:0 0 10px rgba(111,191,115,.8)}
+  .pill.is-busy i{background:var(--accento);box-shadow:0 0 10px rgba(224,85,60,.85);animation:pulsa 1s infinite}
+  @keyframes pulsa{0%,100%{opacity:1}50%{opacity:.25}}
+
+  /* --- pagina -------------------------------------------------------------- */
+  .pagina{max-width:1240px;margin:0 auto;padding:0 clamp(16px,3vw,34px) 44px}
+  .testata{position:relative;padding:clamp(30px,4.4vw,54px) 0 clamp(20px,2.6vw,30px)}
+  .testata::before{
+    content:"";position:absolute;left:-18%;right:-18%;top:-140px;height:340px;
+    background:radial-gradient(52% 60% at 50% 0%,var(--accento-soft),transparent 72%);
+    pointer-events:none;
+  }
+  .occhiello{
+    font-family:var(--maiuscoletto);text-transform:uppercase;letter-spacing:.24em;
+    font-size:.68rem;color:var(--accento);margin:0 0 12px;
+  }
+  .testata h1{font-size:clamp(2rem,4.4vw,3.1rem);max-width:26ch}
+  .testata__sub{color:var(--muto);max-width:72ch;margin:14px 0 0;font-size:.92rem}
+  .testata__sub strong{color:var(--dim);font-weight:500}
+  /* --- la griglia: due colonne, la scheda a sinistra e la consegna a destra -- */
+  .griglia{
+    display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);
+    gap:clamp(14px,2vw,22px);align-items:start;
+  }
+  @media (max-width:900px){
+    .griglia{grid-template-columns:minmax(0,1fr)}
+  }
+
+  /* --- pannelli ------------------------------------------------------------ */
+  .blocco{
+    background:var(--pannello);border:1px solid var(--bordo);border-radius:var(--raggio);
+    padding:16px 16px 15px;
+  }
+  .colonna{display:flex;flex-direction:column;gap:clamp(14px,2vw,22px);min-width:0}
+  .blocco__testa{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:13px}
+  .blocco h2{
+    display:flex;align-items:center;gap:10px;margin:0;
+    font-family:var(--maiuscoletto);font-weight:500;font-size:.76rem;
+    letter-spacing:.22em;text-transform:uppercase;color:var(--dim);
+  }
+  .blocco h2 b{
+    display:inline-grid;place-content:center;min-width:20px;height:20px;
+    border:1px solid var(--bordo-2);color:var(--accento);
+    font-family:var(--sans);font-size:.66rem;letter-spacing:0;font-weight:600;
+  }
+  .blocco h2 span{
+    margin-left:auto;font-family:var(--sans);font-size:.68rem;
+    letter-spacing:.05em;text-transform:none;color:var(--muto);font-weight:400;
+  }
+
+  /* --- il getto del file --------------------------------------------------- */
+  .getto{
+    display:grid;place-content:center;gap:2px;text-align:center;
+    border:1px dashed var(--bordo-2);border-radius:var(--raggio);
+    background:var(--fondo-2);padding:22px 16px;cursor:pointer;
+    transition:all .26s var(--ease);
+  }
+  .getto:hover{border-color:var(--accento);background:rgba(224,85,60,.05)}
+  .getto.is-sopra{border-color:var(--accento);background:rgba(224,85,60,.12)}
+  .getto.is-pieno{border-style:solid;border-color:var(--bordo)}
+  .getto__testo{margin:0;font-family:var(--serif);font-size:1.05rem;color:var(--testo)}
+  .getto__testo b{font-weight:500;color:var(--accento-hi)}
+  .getto__nota{margin:2px 0 0;font-size:.7rem;color:var(--muto)}
+  .anteprima{margin:12px 0 0}
+  .anteprima video{
+    width:100%;border:1px solid var(--bordo);border-radius:var(--raggio);
+    background:#000;aspect-ratio:16/9;object-fit:contain;
+  }
+  .anteprima figcaption{
+    margin-top:7px;font-size:.68rem;color:var(--muto);word-break:break-all;
+  }
+  /* --- il modulo type beat ------------------------------------------------- */
+  .etichette{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 0}
+  .etichette input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+  .etichette label{
+    display:inline-flex;align-items:center;padding:5px 10px;cursor:pointer;
+    border:1px solid var(--bordo);border-radius:999px;background:var(--fondo-2);
+    font-size:.64rem;letter-spacing:.1em;text-transform:uppercase;
+    color:var(--muto);transition:all .22s var(--ease);user-select:none;
+  }
+  .etichette label:hover{border-color:var(--bordo-2);color:var(--dim)}
+  .etichette input:checked + label{
+    border-color:var(--accento);background:var(--accento-soft);color:var(--accento-hi);
+  }
+  .etichette input:focus-visible + label{outline:2px solid var(--accento);outline-offset:2px}
+  .tb-anteprima{
+    margin:13px 0 0;padding:10px 12px;border:1px solid var(--bordo);
+    border-left:2px solid var(--accento);background:var(--fondo-2);
+    border-radius:var(--raggio);font-family:var(--serif);font-size:1rem;
+    line-height:1.42;color:var(--testo);word-break:break-word;
+  }
+  .tb-anteprima.is-vuoto{
+    border-left-color:var(--bordo-2);color:var(--muto);
+    font-size:.92rem;font-style:italic;
+  }
+  .tb-piu{margin:2px 0 12px;font-size:.72rem;color:var(--dim)}
+  .tb-piu summary{
+    cursor:pointer;list-style:none;color:var(--muto);
+    font-size:.7rem;letter-spacing:.05em;padding:2px 0;transition:color .22s var(--ease);
+  }
+  .tb-piu summary::-webkit-details-marker{display:none}
+  .tb-piu summary::before{content:"+ ";color:var(--accento)}
+  .tb-piu[open] summary::before{content:"– "}
+  .tb-piu summary:hover{color:var(--testo)}
+  .tb-piu .campo{margin-top:12px}
+  .blocco h2 span.is-lungo{color:var(--accento)}
+
+  /* --- campi --------------------------------------------------------------- */
+  .campo{display:flex;flex-direction:column;gap:5px;font-size:.72rem;color:var(--dim);margin-bottom:12px}
+  .campo:last-child{margin-bottom:0}
+  .campo__riga{display:flex;align-items:baseline;gap:8px}
+  .campo__riga output{
+    margin-left:auto;font-size:.66rem;color:var(--muto);font-variant-numeric:tabular-nums;
+  }
+  .campo__riga output.is-lungo{color:var(--accento)}
+  input[type=text],textarea,select{
+    width:100%;padding:8px 10px;border-radius:var(--raggio);
+    border:1px solid var(--bordo);background:var(--fondo-2);color:var(--testo);
+    font-family:inherit;font-size:.84rem;line-height:1.5;
+  }
+  textarea{resize:vertical;min-height:92px}
+  input[type=text]:focus,textarea:focus,select:focus{
+    outline:2px solid rgba(224,85,60,.35);outline-offset:1px;border-color:var(--bordo-2);
+  }
+  input[type=text]::placeholder,textarea::placeholder{color:#6c6862}
+  .due{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media (max-width:620px){.due{grid-template-columns:1fr}}
+  .nota{font-size:.71rem;line-height:1.55;color:var(--muto);margin:10px 0 0}
+  .nota b{color:var(--dim);font-weight:500}
+
+  /* --- bottoni ------------------------------------------------------------- */
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:.6em;
+    padding:12px 22px;border:1px solid var(--bordo-2);border-radius:var(--raggio);
+    font-size:.72rem;letter-spacing:.18em;text-transform:uppercase;font-weight:500;
+    color:var(--testo);background:transparent;transition:all .26s var(--ease);
+    white-space:nowrap;font-family:var(--sans);
+  }
+  .btn:hover{border-color:var(--accento);color:var(--accento);background:var(--accento-soft)}
+  .btn--pieno{background:var(--accento);border-color:var(--accento);color:#fff}
+  .btn--pieno:hover{background:var(--accento-hi);border-color:var(--accento-hi);color:#fff}
+  .btn--fantasma{border-style:dashed;color:var(--muto);padding:9px 14px}
+  .btn--fantasma:hover{color:var(--testo);border-color:var(--accento)}
+  .btn--piccolo{padding:8px 13px;font-size:.64rem;letter-spacing:.14em}
+  .btn:disabled{opacity:.4;cursor:not-allowed;transform:none;background:transparent;color:var(--dim);border-color:var(--bordo)}
+  .fila{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .fila .btn{flex:1 1 auto}
+  .fila--tra{justify-content:space-between}
+
+  /* --- avanzamento ed esito ------------------------------------------------ */
+  .barra-avanzamento{
+    height:4px;background:var(--bordo);border-radius:999px;overflow:hidden;margin:12px 0 0;
+  }
+  .barra-avanzamento span{
+    display:block;height:100%;width:0%;background:var(--accento);
+    transition:width .3s var(--ease);
+  }
+  .esito{
+    margin:12px 0 0;padding:11px 13px;border-radius:var(--raggio);
+    border:1px solid var(--bordo);background:var(--fondo-2);
+    font-size:.76rem;line-height:1.55;color:var(--dim);
+  }
+  .esito strong{color:var(--testo);font-weight:500}
+  .esito a{color:var(--accento-hi);border-bottom:1px solid rgba(255,122,92,.4)}
+  .esito.is-ok{border-color:rgba(111,191,115,.5);background:rgba(111,191,115,.08)}
+  .esito.is-ko{border-color:rgba(224,85,60,.55);background:rgba(224,85,60,.08)}
+  .esito code{display:block;margin-top:8px;word-break:break-all;font-size:.85em}
+
+  /* --- vassoio dei messaggi ------------------------------------------------ */
+  .vassoio{
+    position:fixed;left:50%;bottom:22px;transform:translate(-50%,14px);
+    z-index:90;max-width:min(560px,92vw);
+    padding:10px 16px;border:1px solid var(--bordo-2);border-radius:999px;
+    background:var(--pannello-2);color:var(--testo);font-size:.76rem;
+    opacity:0;pointer-events:none;transition:all .28s var(--ease);
+    box-shadow:0 12px 30px rgba(0,0,0,.45);
+  }
+  .vassoio.is-visibile{opacity:1;transform:translate(-50%,0)}
+  .vassoio.is-errore{background:#3a1c1c;border-color:#7a3333}
+
+  .filo{border:0;border-top:1px solid var(--bordo);margin:16px 0}
+
+  footer{
+    max-width:1240px;margin:0 auto;padding:22px clamp(16px,3vw,34px) 40px;
+    border-top:1px solid var(--bordo);font-size:.72rem;line-height:1.6;color:var(--muto);
+  }
+</style>
+</head>
+<body>
+<header class="barra">
+  <div class="barra__interno">
+    <a class="marchio" href="index.html">
+      <span class="marchio__pallino" aria-hidden="true"></span>
+      <span class="marchio__testo">Nastro<small>Da qui a YouTube</small></span>
+    </a>
+    <nav class="nav">
+      <a href="index.html">Studio</a>
+      <a href="pubblica.html" class="is-attivo">Pubblica</a>
+    </nav>
+    <span class="pill" id="pill-stato"><i></i><span id="pill-testo">nessun video</span></span>
+  </div>
+</header>
+
+<main class="pagina">
+  <section class="testata">
+    <p class="occhiello">Il gradino dopo la registrazione</p>
+    <h1>Il video è fatto. Manca il titolo.</h1>
+    <p class="testata__sub">
+      Nastro registra, questa pagina consegna: prendi il file, scrivi
+      <strong>titolo, descrizione e tag</strong>, scegli la visibilità e caricalo sul canale.
+      Se è un <strong>type beat</strong>, il modulo al punto 2 compone titolo e descrizione
+      al posto tuo: etichetta, artisti, nome, anno, BPM e chiave.
+      Se il collegamento a Google non ti va, la stessa scheda si scarica come <code>.txt</code>
+      da incollare in YouTube Studio: il video lo carichi a mano, i campi no.
+    </p>
+  </section>
+
+  <div class="griglia">
+    <div class="colonna">
+      <!-- 1 · il video -->
+      <section class="blocco" id="blocco-video">
+        <div class="blocco__testa">
+          <h2><b>1</b> Il video</h2>
+          <span id="video-stato">—</span>
+        </div>
+
+        <div class="getto" id="getto" tabindex="0" role="button"
+             aria-label="Scegli o trascina qui il video registrato con Nastro">
+          <p class="getto__testo">Trascina qui il <b>WebM</b> uscito da Nastro</p>
+          <p class="getto__nota">oppure premi per sceglierlo · il file non lascia il computer finché non premi tu «Carica»</p>
+          <input type="file" id="file" accept="video/*" hidden>
+        </div>
+
+        <figure class="anteprima" id="anteprima" hidden>
+          <video id="video-vedi" controls playsinline preload="metadata"></video>
+          <figcaption id="anteprima-nome"></figcaption>
+        </figure>
+
+        <p class="nota">
+          Da Nastro il file esce <b>WebM</b> e YouTube lo prende così com'è. Per un MP4
+          universale, nella cartella del video:
+          <code>ffmpeg -i nastro.webm -c:v libx264 -c:a aac out.mp4</code>.
+        </p>
+      </section>
+
+      <!-- 2 · il modulo type beat -->
+      <section class="blocco" id="blocco-typebeat">
+        <div class="blocco__testa">
+          <h2><b>2</b> Il modulo type beat</h2>
+          <span id="tb-stato">modulo vuoto</span>
+        </div>
+
+        <div class="campo">
+          <span class="campo__riga">Etichetta<output>davanti al titolo</output></span>
+          <div class="etichette" role="radiogroup" aria-label="Etichetta del type beat">
+            <input type="radio" name="tb-etichetta" id="tb-et-vuota" value="" checked>
+            <label for="tb-et-vuota">Nessuna</label>
+            <input type="radio" name="tb-etichetta" id="tb-et-free" value="FREE">
+            <label for="tb-et-free">Free</label>
+            <input type="radio" name="tb-etichetta" id="tb-et-hard" value="HARD">
+            <label for="tb-et-hard">Hard</label>
+            <input type="radio" name="tb-etichetta" id="tb-et-dark" value="DARK">
+            <label for="tb-et-dark">Dark</label>
+            <input type="radio" name="tb-etichetta" id="tb-et-cinematic" value="CINEMATIC">
+            <label for="tb-et-cinematic">Cinematic</label>
+            <input type="radio" name="tb-etichetta" id="tb-et-melodic" value="MELODIC">
+            <label for="tb-et-melodic">Melodic</label>
+            <input type="radio" name="tb-etichetta" id="tb-et-instrumental" value="INSTRUMENTAL">
+            <label for="tb-et-instrumental">Instrumental</label>
+            <input type="radio" name="tb-etichetta" id="tb-et-lofi" value="LOFI">
+            <label for="tb-et-lofi">Lofi</label>
+            <input type="radio" name="tb-etichetta" id="tb-et-metal" value="METAL">
+            <label for="tb-et-metal">Metal</label>
+            <input type="radio" name="tb-etichetta" id="tb-et-scratched" value="SCRATCHED HOOK">
+            <label for="tb-et-scratched">Scratched hook</label>
+          </div>
+        </div>
+
+        <label class="campo" for="tb-artisti">
+          <span class="campo__riga">Artisti<output>separati da « x »</output></span>
+          <input type="text" id="tb-artisti" list="tb-artisti-noti" autocomplete="off"
+                 spellcheck="false" placeholder="Chris Webby x DMX x Eminem">
+        </label>
+
+        <div class="due">
+          <label class="campo" for="tb-nome">
+            <span class="campo__riga">Nome del brano<output>fra virgolette</output></span>
+            <input type="text" id="tb-nome" maxlength="60" autocomplete="off" placeholder="War">
+          </label>
+          <label class="campo" for="tb-anno">
+            <span class="campo__riga">Anno<output>dopo « Type Beat »</output></span>
+            <input type="text" id="tb-anno" inputmode="numeric" maxlength="4"
+                   autocomplete="off" placeholder="2026">
+          </label>
+        </div>
+
+        <div class="due">
+          <label class="campo" for="tb-genere">
+            <span class="campo__riga">Genere<output>facoltativo</output></span>
+            <input type="text" id="tb-genere" list="tb-generi" autocomplete="off"
+                   placeholder="Melodic Rap">
+          </label>
+          <label class="campo" for="tb-produttori">
+            <span class="campo__riga">Produttori<output>nel titolo e nei crediti</output></span>
+            <input type="text" id="tb-produttori" list="tb-produttori-noti" autocomplete="off"
+                   placeholder="Raedius &amp; Jotunn">
+          </label>
+        </div>
+
+        <div class="due">
+          <label class="campo" for="tb-bpm">
+            <span class="campo__riga">BPM<output>in descrizione</output></span>
+            <input type="text" id="tb-bpm" inputmode="numeric" maxlength="3"
+                   autocomplete="off" placeholder="110">
+          </label>
+          <label class="campo" for="tb-chiave">
+            <span class="campo__riga">Chiave<output>in descrizione</output></span>
+            <input type="text" id="tb-chiave" list="tb-chiavi" autocomplete="off"
+                   placeholder="B Major">
+          </label>
+        </div>
+        <details class="tb-piu">
+          <summary>Le righe della descrizione</summary>
+          <label class="campo" for="tb-buy">
+            <span class="campo__riga">Riga «Buy»<output>vuota = quella di sempre</output></span>
+            <input type="text" id="tb-buy" autocomplete="off" spellcheck="false"
+                   placeholder="https://www.beatstars.com/beat/…">
+          </label>
+          <label class="campo" for="tb-artwork">
+            <span class="campo__riga">Original Artwork<output>vuota = «-»</output></span>
+            <input type="text" id="tb-artwork" autocomplete="off" spellcheck="false"
+                   placeholder="https://www.deviantart.com/…">
+          </label>
+          <label class="campo" for="tb-campione">
+            <span class="campo__riga">Original Sample<output>vuota = «-»</output></span>
+            <input type="text" id="tb-campione" autocomplete="off" spellcheck="false"
+                   placeholder="https://www.looperman.com/loops/…">
+          </label>
+        </details>
+
+        <p class="tb-anteprima is-vuoto" id="tb-anteprima">…il titolo comparirà qui</p>
+
+        <p class="nota">
+          Comporre scrive <b>titolo e descrizione</b> nella scheda qui sotto e <b>aggiunge</b>
+          i tag senza toccare quelli che hai già scritto. Quello che lasci vuoto non sparisce
+          nel nulla: il BPM e la chiave diventano <code>?</code>, come nelle descrizioni vecchie.
+        </p>
+
+        <div class="fila">
+          <button class="btn btn--piccolo btn--pieno" id="btn-tb-componi" type="button" disabled>Componi la scheda</button>
+          <button class="btn btn--piccolo btn--fantasma" id="btn-tb-pulisci" type="button">Svuota</button>
+        </div>
+
+        <datalist id="tb-artisti-noti">
+          <option value="NF"><option value="Eminem"><option value="Chris Webby">
+          <option value="Hopsin"><option value="DMX"><option value="Night Lovell">
+          <option value="Token"><option value="Merkules"><option value="Denace">
+          <option value="Salmo"><option value="Nitro"><option value="Lazza">
+          <option value="Nayt"><option value="Mostro"><option value="Noyz Narcos">
+          <option value="Massimo Pericolo"><option value="Bassi Maestro"><option value="Gemitaiz">
+          <option value="Truceklan"><option value="Slait"><option value="Low Kidd">
+          <option value="Mezzosangue"><option value="Tyler The Creator"><option value="Nas">
+          <option value="MF DOOM"><option value="D12"><option value="Immortal Technique">
+          <option value="Polyphia"><option value="Juice WRLD"><option value="XXXTentacion">
+          <option value="Ghostemane"><option value="Scarlxrd"><option value="Denzel Curry">
+          <option value="Kendrick Lamar"><option value="J. Cole"><option value="Logic">
+          <option value="Machine Gun Kelly"><option value="Yelawolf"><option value="Royce Da 5'9">
+          <option value="Crooked I"><option value="Conway"><option value="Benny The Butcher">
+          <option value="SCH"><option value="Ninho"><option value="Meek Mill">
+          <option value="Tory Lanez"><option value="Chris Travis"><option value="Dope D.O.D.">
+        </datalist>
+        <datalist id="tb-generi">
+          <option value="Melodic Rap"><option value="Emo Rap"><option value="Boom Bap">
+          <option value="Hip Hop"><option value="Lofi"><option value="Trap">
+          <option value="Drill"><option value="Rap"><option value="Orchestral">
+        </datalist>
+        <datalist id="tb-produttori-noti">
+          <option value="Raedius"><option value="Raedius &amp; Jotunn"><option value="Raedius, Jotunn">
+          <option value="Jotunn"><option value="Reflection Beatdownz"><option value="Nox Beatz">
+          <option value="JP On Da Track"><option value="Juice of All Trades"><option value="C-Lance">
+          <option value="Yoshi (ITA)"><option value="Scott Storch">
+        </datalist>
+        <datalist id="tb-chiavi">
+          <option value="C Major"><option value="C Minor"><option value="C# Major"><option value="C# Minor">
+          <option value="D Major"><option value="D Minor"><option value="D# Major"><option value="D# Minor">
+          <option value="E Major"><option value="E Minor"><option value="F Major"><option value="F Minor">
+          <option value="F# Major"><option value="F# Minor"><option value="G Major"><option value="G Minor">
+          <option value="G# Major"><option value="G# Minor"><option value="A Major"><option value="A Minor">
+          <option value="A# Major"><option value="A# Minor"><option value="B Major"><option value="B Minor">
+        </datalist>
+      </section>
+
+        <!-- 3 · la scheda -->
+      <section class="blocco" id="blocco-scheda">
+        <div class="blocco__testa">
+          <h2><b>3</b> La scheda</h2>
+          <span id="scheda-stato"></span>
+        </div>
+
+        <label class="campo" for="titolo">
+          <span class="campo__riga">Titolo<output id="conta-titolo">0 / 100</output></span>
+          <input type="text" id="titolo" maxlength="100" autocomplete="off"
+                 placeholder="Raedius Productions · Type Beat — nome del beat">
+        </label>
+
+        <label class="campo" for="descrizione">
+          <span class="campo__riga">Descrizione<output id="conta-descrizione">0 / 5000</output></span>
+          <textarea id="descrizione" maxlength="5000" rows="7"
+                    placeholder="Beat, BPM, tonalità, crediti, contatti, link al sito…"></textarea>
+        </label>
+
+        <label class="campo" for="tag">
+          <span class="campo__riga">Tag<output id="conta-tag">0 / 500</output></span>
+          <input type="text" id="tag" autocomplete="off"
+                 placeholder="type beat, trap beat, freestyle, raedius productions">
+        </label>
+
+        <div class="due">
+          <label class="campo" for="visibilita">Visibilità
+            <select id="visibilita">
+              <option value="private" selected>Privato · lo vedi solo tu</option>
+              <option value="unlisted">Non elencato · link sì, ricerca no</option>
+              <option value="public">Pubblico · subito in canale</option>
+            </select>
+          </label>
+          <label class="campo" for="categoria">Categoria
+            <select id="categoria">
+              <option value="10" selected>Musica</option>
+              <option value="24">Intrattenimento</option>
+              <option value="22">People &amp; Blogs</option>
+              <option value="27">Istruzione</option>
+            </select>
+          </label>
+        </div>
+
+        <p class="nota">
+          I tag si scrivono <b>separati da virgola</b>: quello che conta è il totale, 500
+          caratteri comprese le virgole. Il contatore è sopra al campo e diventa rosso
+          quando sfori. La scheda resta in questo browser, quindi alla riapertura la ritrovi.
+        </p>
+      </section>
+    </div>
+    <div class="colonna">
+      <!-- 4 · la consegna -->
+      <section class="blocco" id="blocco-consegna">
+        <div class="blocco__testa">
+          <h2><b>4</b> La consegna</h2>
+          <span id="consegna-stato">scheda pronta</span>
+        </div>
+
+        <div class="fila">
+          <button class="btn btn--piccolo" id="btn-scheda" type="button">Scarica la scheda .txt</button>
+          <button class="btn btn--piccolo btn--fantasma" id="btn-copia" type="button">Copia</button>
+        </div>
+
+        <p class="nota">
+          Il <b>.txt</b> non ha bisogno di niente: si incolla in YouTube Studio, campo per campo.
+        </p>
+
+        <hr class="filo">
+
+        <label class="campo" for="client-id">
+          <span class="campo__riga">Client ID di Google<output id="conta-client">vuoto</output></span>
+          <input type="text" id="client-id" autocomplete="off" spellcheck="false"
+                 placeholder="1234567890-abc…apps.googleusercontent.com">
+        </label>
+
+        <div class="fila">
+          <button class="btn btn--piccolo" id="btn-collega" type="button" disabled>Collega Google</button>
+          <button class="btn btn--piccolo btn--pieno" id="btn-carica" type="button" disabled>Carica su YouTube</button>
+        </div>
+
+        <div class="barra-avanzamento" id="avanzamento-box" hidden>
+          <span id="avanzamento"></span>
+        </div>
+
+        <div class="esito" id="esito" hidden></div>
+
+        <p class="nota">
+          Serve una volta sola: in Google Cloud, <b>Credenziali → ID client OAuth</b> di tipo
+          <b>Applicazione web</b>, con <code>http://127.0.0.1:7870</code> fra le origini
+          autorizzate. L'ID resta in questo browser. Ogni caricamento costa circa
+          <b>1600 unità</b> di quota sulle 10.000 giornaliere: sei video al giorno.
+        </p>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer>
+  La pagina parla con due servizi e con nessun altro: il caricamento di YouTube e
+  l'accesso Google. Il video resta sul tuo disco finché non premi «Carica»; la scheda
+  resta nel browser (<code>localStorage</code>), così la prossima volta i campi sono già lì.
+</footer>
+<div class="vassoio" id="vassoio" role="status" aria-live="polite"></div>
+<script>
+/* ============================================================================
+   NASTRO  -  DA QUI A YOUTUBE
+   Tre pezzi: la scheda (titolo, descrizione, tag) che vive in localStorage, il
+   caricamento con l'API di YouTube (sessione "resumable" e poi un PUT col file),
+   e il ripiego senza Google, cioè il .txt da incollare in Studio.
+   ============================================================================ */
+(function () {
+  "use strict";
+
+  var CHIAVE_SCHEDA = "nastro.youtube.scheda";
+  var CHIAVE_CLIENT = "nastro.youtube.clientId";
+  var AMBITO = "https://www.googleapis.com/auth/youtube.upload";
+  var API = "https://www.googleapis.com/upload/youtube/v3/videos";
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  var stato = {
+    file: null,
+    urlAnteprima: null,
+    clientPronto: false,
+    token: null,
+    tokenScade: 0,
+    occupato: false
+  };
+
+  /* --- vassoio dei messaggi ------------------------------------------------ */
+  var vassoio = $("vassoio");
+  var vassoioTimer = 0;
+
+  function segnala(testo, errore) {
+    vassoio.textContent = testo;
+    vassoio.classList.toggle("is-errore", !!errore);
+    vassoio.classList.add("is-visibile");
+    clearTimeout(vassoioTimer);
+    vassoioTimer = setTimeout(function () {
+      vassoio.classList.remove("is-visibile");
+    }, errore ? 6000 : 3200);
+  }
+  /* --- utilità ------------------------------------------------------------- */
+  function byte(n) {
+    if (n >= 1024 * 1024 * 1024) return (n / (1024 * 1024 * 1024)).toFixed(2) + " GB";
+    if (n >= 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + " MB";
+    if (n >= 1024) return Math.round(n / 1024) + " kB";
+    return n + " B";
+  }
+
+  function durata(secondi) {
+    if (!isFinite(secondi) || secondi <= 0) return "durata sconosciuta";
+    var m = Math.floor(secondi / 60);
+    var s = Math.round(secondi % 60);
+    if (s === 60) { m += 1; s = 0; }
+    return m + ":" + (s < 10 ? "0" : "") + s;
+  }
+
+  function senzaEstensione(nome) {
+    return String(nome).replace(/\.[a-z0-9]+$/i, "");
+  }
+
+  function pill(testo, modo) {
+    $("pill-testo").textContent = testo;
+    var p = $("pill-stato");
+    p.classList.toggle("is-ok", modo === "ok");
+    p.classList.toggle("is-busy", modo === "busy");
+  }
+
+  /* --- 1 · il video --------------------------------------------------------- */
+  var getto = $("getto");
+  var campoFile = $("file");
+  var anteprima = $("anteprima");
+  var vedi = $("video-vedi");
+
+  function prendiFile(file) {
+    if (!file) return;
+    if (!/^video\//.test(file.type || "") && !/\.(webm|mp4|mov|m4v|mkv)$/i.test(file.name)) {
+      segnala("Questo non è un video: " + file.name, true);
+      return;
+    }
+    if (stato.urlAnteprima) URL.revokeObjectURL(stato.urlAnteprima);
+    stato.file = file;
+    stato.urlAnteprima = URL.createObjectURL(file);
+    vedi.src = stato.urlAnteprima;
+    anteprima.hidden = false;
+    getto.classList.add("is-pieno");
+    $("video-stato").textContent = byte(file.size);
+    $("anteprima-nome").textContent = file.name + " · " + byte(file.size);
+    pill("video pronto", "ok");
+    // Il titolo nasce dal nome del file, se non l'hai ancora scritto.
+    var titolo = $("titolo");
+    if (!titolo.value.trim()) {
+      titolo.value = senzaEstensione(file.name).replace(/[_-]+/g, " ").slice(0, 100);
+      aggiornaConti();
+      salvaScheda();
+    }
+    // Lo stesso nome serve al modulo type beat: se il brano è ancora senza nome,
+    // lo prende dal file — poi si corregge, e l'anteprima dice com'è il titolo.
+    if (tb && !tb.nome.value.trim()) {
+      tb.nome.value = senzaVirgolette(senzaEstensione(file.name).replace(/[_-]+/g, " ")).slice(0, 60);
+      aggiornaModulo();
+      salvaModulo();
+    }
+    aggiornaPulsanti();
+    segnala("video caricato qui: " + file.name);
+  }
+
+  vedi.addEventListener("loadedmetadata", function () {
+    if (!stato.file) return;
+    $("video-stato").textContent = byte(stato.file.size) + " · " + durata(vedi.duration);
+  });
+
+  getto.addEventListener("click", function (evento) {
+    // Il campo file sta dentro al riquadro: senza questa guardia il clic che il
+    // campo manda al padre richiamarebbe campo.click() all'infinito.
+    if (evento.target === campoFile) return;
+    campoFile.click();
+  });
+  getto.addEventListener("keydown", function (evento) {
+    if (evento.key === "Enter" || evento.key === " ") {
+      evento.preventDefault();
+      campoFile.click();
+    }
+  });
+  campoFile.addEventListener("change", function () {
+    if (campoFile.files && campoFile.files[0]) prendiFile(campoFile.files[0]);
+  });
+  ["dragenter", "dragover"].forEach(function (nome) {
+    getto.addEventListener(nome, function (evento) {
+      evento.preventDefault();
+      getto.classList.add("is-sopra");
+    });
+  });
+  ["dragleave", "dragend"].forEach(function (nome) {
+    getto.addEventListener(nome, function () { getto.classList.remove("is-sopra"); });
+  });
+  getto.addEventListener("drop", function (evento) {
+    evento.preventDefault();
+    getto.classList.remove("is-sopra");
+    var dt = evento.dataTransfer;
+    if (dt && dt.files && dt.files[0]) prendiFile(dt.files[0]);
+  });
+  // Trascinare sullo schermo intero non deve far aprire il video nel browser.
+  window.addEventListener("dragover", function (e) { e.preventDefault(); });
+  window.addEventListener("drop", function (e) { e.preventDefault(); });
+  /* --- 2 · il modulo type beat --------------------------------------------- */
+  /* Il formato dei titoli del canale, lo stesso che SampleLab sa leggere
+     (`analizza_titolo_type_beat`):
+
+       [HARD] Chris Webby x DMX x Eminem Type Beat 2026 "War" (Prod. Raedius & Jotunn)
+
+     Qui si fa il contrario: si dà un pezzo per campo e il titolo esce da solo,
+     con la descrizione classica — le righe «●», poi BPM e KEY, poi «Usage» — e i
+     tag costruiti sugli stessi pezzi. Quello che si scrive resta in localStorage,
+     accanto alla scheda. */
+  var CHIAVE_TYPEBEAT = "nastro.youtube.typebeat";
+  var BUY_DI_SEMPRE = "To use this beat email me at raediusproductions@gmail.com or on instagram (below)";
+  var MODELLO_DESCRIZIONE = [
+    "● Buy: {buy}",
+    "● Subscribe: https://www.youtube.com/channel/UCPTL1hQmVUoDhQKr9BA8kxQ?sub_confirmation=1",
+    "● Original Artwork: {artwork}",
+    "● Original Sample: {campione}",
+    "",
+    "● Email: raediusproductions@gmail.com",
+    "● Instagram: https://www.instagram.com/raediusproductions",
+    "● Twitter: https://twitter.com/ProdByRaedius",
+    "● Soundcloud: https://soundcloud.com/raedius",
+    "",
+    "BPM: {bpm}",
+    "KEY: {chiave}",
+    "",
+    "Usage: Absolutely ANY USE of this beat require credit in the title and description (Prod. {produttori}).",
+    "",
+    "♠️  Subscribe for more!",
+    "♠️  Like / Share / Comment"
+  ].join("\n");
+
+  var tb = {
+    artisti: $("tb-artisti"),
+    nome: $("tb-nome"),
+    anno: $("tb-anno"),
+    genere: $("tb-genere"),
+    produttori: $("tb-produttori"),
+    bpm: $("tb-bpm"),
+    chiave: $("tb-chiave"),
+    buy: $("tb-buy"),
+    artwork: $("tb-artwork"),
+    campione: $("tb-campione")
+  };
+  var anteprimaTitolo = $("tb-anteprima");
+  var btnComponi = $("btn-tb-componi");
+  var etichetteRadio = document.querySelectorAll('input[name="tb-etichetta"]');
+
+  function etichettaScelta() {
+    var scelto = document.querySelector('input[name="tb-etichetta"]:checked');
+    return scelto ? scelto.value : "";
+  }
+
+  function segnaEtichetta(valore) {
+    Array.prototype.forEach.call(etichetteRadio, function (radio) {
+      radio.checked = radio.value === (valore || "");
+    });
+  }
+
+  function senzaVirgolette(nome) {
+    // Il nome finisce fra virgolette nel titolo: se le hai già scritte tu, si
+    // tolgono prima, altrimenti il titolo ne avrebbe due paia.
+    return String(nome || "").replace(/^[\s"'“”＂«»]+|[\s"'“”＂«»]+$/g, "");
+  }
+
+  function elencoArtisti() {
+    // Come nel formato del canale: « x » fra un nome e l'altro. Virgola, «&» e
+    // «+» valgono lo stesso, così non si sbaglia a scriverli.
+    var visti = Object.create(null);
+    var fuori = [];
+    String(tb.artisti.value || "").split(/\s+x\s+|,|&|\+/i).forEach(function (pezzo) {
+      var nome = pezzo.trim().replace(/\s+/g, " ");
+      if (!nome) return;
+      var chiave = nome.toLowerCase();
+      if (visti[chiave]) return;
+      visti[chiave] = true;
+      fuori.push(nome);
+    });
+    return fuori;
+  }
+
+  function produttoriScritti() {
+    return tb.produttori.value.trim().replace(/\s*,\s*/g, ", ");
+  }
+
+  function titoloDelModulo() {
+    var pezzi = [];
+    var etichetta = etichettaScelta();
+    var artisti = elencoArtisti().join(" x ");
+    var genere = tb.genere.value.trim();
+    var nome = senzaVirgolette(tb.nome.value);
+    if (!etichetta && !artisti && !genere && !nome) return "";
+    if (etichetta) pezzi.push("[" + etichetta + "]");
+    if (artisti) pezzi.push(artisti);
+    if (genere) pezzi.push(genere);
+    pezzi.push("Type Beat");
+    var anno = tb.anno.value.trim();
+    if (anno) pezzi.push(anno);
+    if (nome) pezzi.push("\"" + nome + "\"");
+    var produttori = produttoriScritti();
+    if (produttori) pezzi.push("(Prod. " + produttori + ")");
+    return pezzi.join(" ");
+  }
+
+  function descrizioneDelModulo() {
+    var valori = {
+      buy: tb.buy.value.trim() || BUY_DI_SEMPRE,
+      artwork: tb.artwork.value.trim() || "-",
+      campione: tb.campione.value.trim() || "-",
+      bpm: tb.bpm.value.trim() || "?",
+      chiave: tb.chiave.value.trim() || "?",
+      produttori: produttoriScritti() || "Raedius"
+    };
+    // Il rimpiazzo si fa con split/join: replace() tratterebbe «$&» come un
+    // riferimento e un link con dentro un dollaro si romperebbe.
+    return Object.keys(valori).reduce(function (testo, chiave) {
+      return testo.split("{" + chiave + "}").join(valori[chiave]);
+    }, MODELLO_DESCRIZIONE);
+  }
+  function tagDelModulo() {
+    // Gli stessi pezzi del titolo, nella forma in cui il canale li ha sempre
+    // scritti nei tag: «nf type beat 2026», «cinematic type beat 2026», il nome
+    // del brano, «rap instrumental 2026».
+    var anno = tb.anno.value.trim();
+    var etichetta = etichettaScelta();
+    var nome = senzaVirgolette(tb.nome.value).toLowerCase();
+    var genere = tb.genere.value.trim().toLowerCase();
+    var artisti = elencoArtisti();
+    var grezzi = [];
+    if (nome) grezzi.push(nome);
+    artisti.forEach(function (artista) {
+      grezzi.push(artista.toLowerCase() + " type beat " + anno);
+    });
+    if (genere) grezzi.push(genere + " type beat " + anno);
+    if (etichetta) grezzi.push(etichetta.toLowerCase() + " type beat " + anno);
+    grezzi.push("type beat " + anno);
+    if (etichetta) grezzi.push(etichetta.toLowerCase() + " type beat");
+    if (nome) grezzi.push(nome + " type beat");
+    grezzi.push("rap instrumental " + anno);
+    if (artisti[0]) grezzi.push(artisti[0].toLowerCase() + " instrumental " + anno);
+    return grezzi;
+  }
+
+  function unisciTag(scritti, nuovi) {
+    // I tag si aggiungono a quelli che ci sono, senza doppioni e senza passare i
+    // 500 caratteri: l'ultimo che sfora si salta, i successivi provano lo stesso.
+    var elenco = tagDaTesto(scritti);
+    var visti = Object.create(null);
+    elenco.forEach(function (tag) { visti[tag.toLowerCase()] = true; });
+    nuovi.forEach(function (grezzo) {
+      var tag = String(grezzo || "").trim().replace(/\s+/g, " ");
+      if (!tag) return;
+      var chiave = tag.toLowerCase();
+      if (visti[chiave]) return;
+      if (elenco.concat([tag]).join(",").length > 500) return;
+      visti[chiave] = true;
+      elenco.push(tag);
+    });
+    return elenco.join(", ");
+  }
+
+  function aggiornaModulo() {
+    var titolo = titoloDelModulo();
+    anteprimaTitolo.textContent = titolo || "…il titolo comparirà qui";
+    anteprimaTitolo.classList.toggle("is-vuoto", !titolo);
+    var statoModulo = $("tb-stato");
+    if (!titolo) {
+      statoModulo.textContent = "modulo vuoto";
+      statoModulo.classList.remove("is-lungo");
+    } else {
+      statoModulo.textContent = "titolo " + titolo.length + " / 100";
+      statoModulo.classList.toggle("is-lungo", titolo.length > 100);
+    }
+    btnComponi.disabled = !titolo || titolo.length > 100;
+    return titolo;
+  }
+
+  function datiModulo() {
+    return {
+      etichetta: etichettaScelta(),
+      artisti: tb.artisti.value,
+      nome: tb.nome.value,
+      anno: tb.anno.value,
+      genere: tb.genere.value,
+      produttori: tb.produttori.value,
+      bpm: tb.bpm.value,
+      chiave: tb.chiave.value,
+      buy: tb.buy.value,
+      artwork: tb.artwork.value,
+      campione: tb.campione.value
+    };
+  }
+
+  function salvaModulo() {
+    try {
+      localStorage.setItem(CHIAVE_TYPEBEAT, JSON.stringify(datiModulo()));
+    } catch (errore) {
+      // spazio pieno: il modulo resta quello che si vede
+    }
+  }
+
+  function leggiModulo() {
+    var grezzo = null;
+    try {
+      grezzo = localStorage.getItem(CHIAVE_TYPEBEAT);
+    } catch (errore) {
+      return false;
+    }
+    if (!grezzo) return false;
+    var dati = null;
+    try {
+      dati = JSON.parse(grezzo);
+    } catch (errore) {
+      return false;
+    }
+    segnaEtichetta(dati.etichetta);
+    Object.keys(tb).forEach(function (nome) {
+      if (typeof dati[nome] === "string") tb[nome].value = dati[nome];
+    });
+    return true;
+  }
+
+  function componiScheda() {
+    var titolo = titoloDelModulo();
+    if (!titolo) {
+      segnala("il modulo è vuoto: scrivi almeno il nome del brano o gli artisti", true);
+      return;
+    }
+    if (titolo.length > 100) {
+      segnala("il titolo passa i 100 caratteri (" + titolo.length + "): accorcia il nome o togli il genere", true);
+      return;
+    }
+    campi.titolo.value = titolo;
+    campi.descrizione.value = descrizioneDelModulo();
+    campi.tag.value = unisciTag(campi.tag.value, tagDelModulo());
+    aggiornaConti();
+    salvaScheda();
+    aggiornaPulsanti();
+    salvaModulo();
+    segnala("scheda composta: titolo e descrizione scritti, tag aggiunti");
+  }
+
+  function svuotaModulo() {
+    Object.keys(tb).forEach(function (nome) { tb[nome].value = ""; });
+    tb.anno.value = String(new Date().getFullYear());
+    tb.produttori.value = "Raedius";
+    segnaEtichetta("");
+    try {
+      localStorage.removeItem(CHIAVE_TYPEBEAT);
+    } catch (errore) {
+      // niente memoria: pazienza
+    }
+    aggiornaModulo();
+    segnala("modulo svuotato: la scheda è rimasta com'era");
+  }
+
+  /* --- il brano scelto nell'archivio ---------------------------------------- */
+  /* Il tasto «YouTube pack» della pagina Archive apre questa pagina con dentro
+     il brano e i suoi dati:
+
+       pubblica.html?etichetta=DARK&artisti=Hopsin, Eminem&nome=Broken Piano
+                    &anno=2021&produttori=Raedius, Jotune&bpm=169&chiave=F Major
+                    &componi=1
+
+     I pezzi sono gli stessi campi del modulo, con i nomi del modulo. Quello che
+     arriva vince sulla memoria (hai appena scelto quel brano), quello che non
+     arriva resta com'era; con «componi» la scheda è già scritta all'arrivo, così
+     resta solo il video da trascinare. */
+  var NOMI_MODULO = Object.keys(tb);
+
+  function moduloDallIndirizzo() {
+    var parametri = new URLSearchParams(location.search);
+    var trovato = false;
+    if (parametri.has("etichetta")) {
+      segnaEtichetta(parametri.get("etichetta") || "");
+      trovato = true;
+    }
+    NOMI_MODULO.forEach(function (nome) {
+      if (!parametri.has(nome)) return;
+      tb[nome].value = parametri.get(nome) || "";
+      trovato = true;
+    });
+    if (!trovato) return false;
+    aggiornaModulo();
+    salvaModulo();
+    // La scheda si compone da sola: chi arriva dal tasto dell'archivio vuole il
+    // titolo e la descrizione già scritti, non un modulo da riempire a mano.
+    if (parametri.get("componi")) componiScheda();
+    return true;
+  }
+
+  Object.keys(tb).forEach(function (nome) {
+    tb[nome].addEventListener("input", function () {
+      aggiornaModulo();
+      salvaModulo();
+    });
+    tb[nome].addEventListener("change", function () {
+      aggiornaModulo();
+      salvaModulo();
+    });
+  });
+  Array.prototype.forEach.call(etichetteRadio, function (radio) {
+    radio.addEventListener("change", function () {
+      aggiornaModulo();
+      salvaModulo();
+    });
+  });
+  btnComponi.addEventListener("click", componiScheda);
+  $("btn-tb-pulisci").addEventListener("click", svuotaModulo);
+
+  /* --- 3 · la scheda -------------------------------------------------------- */
+  var campi = {
+    titolo: $("titolo"),
+    descrizione: $("descrizione"),
+    tag: $("tag"),
+    visibilita: $("visibilita"),
+    categoria: $("categoria")
+  };
+
+  function tagDaTesto(testo) {
+    // YouTube vuole l'elenco, non la stringa: si spezza sulle virgole e si
+    // tolgono i doppioni e gli spazi in eccesso.
+    var visti = Object.create(null);
+    var uscita = [];
+    String(testo || "").split(",").forEach(function (pezzo) {
+      var tag = pezzo.trim().replace(/\s+/g, " ");
+      if (!tag) return;
+      var chiave = tag.toLowerCase();
+      if (visti[chiave]) return;
+      visti[chiave] = true;
+      uscita.push(tag);
+    });
+    return uscita;
+  }
+
+  function misuraTag(testo) {
+    // Il limite di YouTube è 500 caratteri sull'elenco virgolettato: qui si
+    // misura la stessa cosa che si scrive nel campo.
+    return tagDaTesto(testo).join(",").length;
+  }
+
+  function scriviConto(elemento, valore, massimo) {
+    elemento.textContent = valore + " / " + massimo;
+    elemento.classList.toggle("is-lungo", valore > massimo);
+  }
+
+  function aggiornaConti() {
+    scriviConto($("conta-titolo"), campi.titolo.value.length, 100);
+    scriviConto($("conta-descrizione"), campi.descrizione.value.length, 5000);
+    scriviConto($("conta-tag"), misuraTag(campi.tag.value), 500);
+    var elenco = tagDaTesto(campi.tag.value);
+    $("scheda-stato").textContent = elenco.length === 1
+      ? "1 tag"
+      : (elenco.length ? elenco.length + " tag" : "nessun tag");
+  }
+
+  function salvaScheda() {
+    try {
+      localStorage.setItem(CHIAVE_SCHEDA, JSON.stringify({
+        titolo: campi.titolo.value,
+        descrizione: campi.descrizione.value,
+        tag: campi.tag.value,
+        visibilita: campi.visibilita.value,
+        categoria: campi.categoria.value
+      }));
+    } catch (errore) {
+      // Un browser con lo spazio pieno non deve rompere altro.
+    }
+  }
+
+  function leggiScheda() {
+    var grezzo = null;
+    try {
+      grezzo = localStorage.getItem(CHIAVE_SCHEDA);
+    } catch (errore) {
+      return;
+    }
+    if (!grezzo) return;
+    try {
+      var dati = JSON.parse(grezzo);
+      campi.titolo.value = dati.titolo || "";
+      campi.descrizione.value = dati.descrizione || "";
+      campi.tag.value = dati.tag || "";
+      if (dati.visibilita) campi.visibilita.value = dati.visibilita;
+      if (dati.categoria) campi.categoria.value = dati.categoria;
+    } catch (errore) {
+      // scheda illeggibile: si riparte vuoti
+    }
+  }
+
+  Object.keys(campi).forEach(function (nome) {
+    campi[nome].addEventListener("input", function () {
+      aggiornaConti();
+      salvaScheda();
+      aggiornaPulsanti();
+    });
+    campi[nome].addEventListener("change", function () {
+      aggiornaConti();
+      salvaScheda();
+    });
+  });
+  /* --- la scheda in chiaro: serve al .txt e alla copia ---------------------- */
+  function schedaInChiaro() {
+    var titolo = campi.titolo.value.trim();
+    var descrizione = campi.descrizione.value.replace(/\s+$/, "");
+    var tag = tagDaTesto(campi.tag.value);
+    var visibilita = campi.visibilita.options[campi.visibilita.selectedIndex].text;
+    var categoria = campi.categoria.options[campi.categoria.selectedIndex].text;
+    var righe = [];
+    righe.push("TITOLO");
+    righe.push(titolo || "(da scrivere)");
+    righe.push("");
+    righe.push("DESCRIZIONE");
+    righe.push(descrizione || "(da scrivere)");
+    righe.push("");
+    righe.push("TAG");
+    righe.push(tag.length ? tag.join(", ") : "(da scrivere)");
+    righe.push("");
+    righe.push("VISIBILITÀ");
+    righe.push(visibilita);
+    righe.push("");
+    righe.push("CATEGORIA");
+    righe.push(categoria);
+    if (stato.file) {
+      righe.push("");
+      righe.push("FILE");
+      righe.push(stato.file.name + " · " + byte(stato.file.size));
+    }
+    return righe.join("\n");
+  }
+
+  function nomeScheda() {
+    var base = senzaEstensione(stato.file ? stato.file.name : "nastro")
+      .replace(/[^\p{L}\p{N} _-]+/gu, "")
+      .trim()
+      .replace(/\s+/g, "-")
+      .toLowerCase();
+    return (base || "nastro") + "-youtube.txt";
+  }
+
+  $("btn-scheda").addEventListener("click", function () {
+    var blob = new Blob([schedaInChiaro() + "\n"], { type: "text/plain;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement("a");
+    link.href = url;
+    link.download = nomeScheda();
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    segnala("scheda scritta: " + nomeScheda());
+  });
+
+  $("btn-copia").addEventListener("click", function () {
+    var testo = schedaInChiaro();
+    var fine = function () { segnala("scheda copiata: incollala in YouTube Studio"); };
+    var male = function () { segnala("non riesco a copiare: usa «Scarica la scheda .txt»", true); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(testo).then(fine, male);
+    } else {
+      male();
+    }
+  });
+  /* --- 4 · il collegamento a Google ---------------------------------------- */
+  var campoClient = $("client-id");
+  var btnCollega = $("btn-collega");
+  var btnCarica = $("btn-carica");
+  var clientOAuth = null;
+
+  function clientId() {
+    return campoClient.value.trim();
+  }
+
+  function clientIdValido(valore) {
+    return /^[0-9A-Za-z_-]{10,}\.apps\.googleusercontent\.com$/.test(valore);
+  }
+
+  function segnaClient() {
+    var id = clientId();
+    $("conta-client").textContent = !id ? "vuoto" : (clientIdValido(id) ? "salvato" : "non valido");
+    $("conta-client").classList.toggle("is-lungo", !!id && !clientIdValido(id));
+  }
+
+  function aggiornaPulsanti() {
+    var id = clientId();
+    btnCollega.disabled = stato.occupato || !clientIdValido(id);
+    var tag = misuraTag(campi.tag.value);
+    var schedaOk = campi.titolo.value.trim().length > 0 && tag <= 500;
+    btnCarica.disabled = stato.occupato || !stato.file || !clientIdValido(id) || !schedaOk;
+    btnCollega.textContent = stato.token ? "Rinnova l'accesso" : "Collega Google";
+  }
+
+  campoClient.addEventListener("input", function () {
+    segnaClient();
+    stato.clientPronto = false;
+    clientOAuth = null;
+    try {
+      if (clientIdValido(clientId())) localStorage.setItem(CHIAVE_CLIENT, clientId());
+      else localStorage.removeItem(CHIAVE_CLIENT);
+    } catch (errore) {
+      // niente memoria: si riscrive l'ID la prossima volta
+    }
+    aggiornaPulsanti();
+  });
+
+  // Google Identity Services: si carica solo quando serve, così la pagina resta
+  // una pagina sola finché non premi «Collega Google».
+  function caricaGoogle() {
+    return new Promise(function (ok, ko) {
+      if (window.google && window.google.accounts && window.google.accounts.oauth2) {
+        ok();
+        return;
+      }
+      var script = document.createElement("script");
+      script.src = "https://accounts.google.com/gsi/client";
+      script.async = true;
+      script.onload = function () { ok(); };
+      script.onerror = function () {
+        ko(new Error("il copione di Google non arriva: sei senza rete?"));
+      };
+      document.head.appendChild(script);
+    });
+  }
+
+  function collega() {
+    if (location.protocol === "file:") {
+      segnala("Da file:// Google rifiuta l'accesso: apri la pagina con python3 strumenti/serve.py", true);
+      return;
+    }
+    if (!clientIdValido(clientId())) {
+      segnala("Il Client ID non ha la forma giusta: finisce per .apps.googleusercontent.com", true);
+      return;
+    }
+    btnCollega.disabled = true;
+    segnala("chiedo l'accesso a Google…");
+    caricaGoogle().then(function () {
+      if (!clientOAuth) {
+        clientOAuth = window.google.accounts.oauth2.initTokenClient({
+          client_id: clientId(),
+          scope: AMBITO,
+          prompt: stato.token ? "" : "consent",
+          callback: function (risposta) {
+            if (risposta && risposta.access_token) {
+              stato.token = risposta.access_token;
+              stato.tokenScade = Date.now() + ((risposta.expires_in || 3500) * 1000);
+              pill("collegato", "ok");
+              $("consegna-stato").textContent = "collegato a Google";
+              segnala("collegato: ora puoi caricare");
+            } else {
+              stato.token = null;
+              stato.tokenScade = 0;
+              segnala("Google non ha dato il permesso" +
+                (risposta && risposta.error ? " (" + risposta.error + ")" : ""), true);
+            }
+            aggiornaPulsanti();
+          },
+          error_callback: function (errore) {
+            stato.token = null;
+            aggiornaPulsanti();
+            var tipo = errore && errore.type ? errore.type : "errore";
+            if (tipo === "popup_closed") segnala("finestra di Google chiusa prima di dare il permesso", true);
+            else if (tipo === "popup_failed_to_open") segnala("il browser ha bloccato la finestra di Google", true);
+            else segnala("Google ha risposto: " + tipo +
+              " — controlla che l'origine sia fra quelle autorizzate del Client ID", true);
+          }
+        });
+      }
+      clientOAuth.requestAccessToken();
+    }).catch(function (errore) {
+      aggiornaPulsanti();
+      segnala(errore.message || "non riesco a parlare con Google", true);
+    });
+  }
+
+  btnCollega.addEventListener("click", collega);
+  /* --- il caricamento vero e proprio --------------------------------------- */
+  /* Due passaggi, come vuole YouTube: prima si apre una sessione "resumable"
+     (POST con i metadati, nella risposta c'è l'indirizzo della sessione), poi si
+     manda il file con un PUT su quell'indirizzo. Il PUT passa da XMLHttpRequest e
+     non da fetch solo per una ragione: è l'unico che sa dire a che punto è. */
+  var esito = $("esito");
+  var avanzamentoBox = $("avanzamento-box");
+  var avanzamento = $("avanzamento");
+
+  function tokenValido() {
+    return !!stato.token && Date.now() < stato.tokenScade - 60000;
+  }
+
+  function mostraEsito(html, classe) {
+    esito.innerHTML = html;
+    esito.className = "esito" + (classe ? " " + classe : "");
+    esito.hidden = false;
+  }
+
+  function pulito(testo) {
+    // YouTube rifiuta i segni di minore e maggiore nel titolo e nella descrizione.
+    return String(testo || "").replace(/[<>]/g, "")
+      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
+  }
+
+  function messaggioDaErrore(corpo, statoHttp) {
+    var motivo = "";
+    var dettaglio = "";
+    try {
+      var dati = JSON.parse(corpo);
+      var errore = dati.error || dati;
+      motivo = errore.message || "";
+      if (errore.errors && errore.errors[0]) dettaglio = errore.errors[0].reason || "";
+    } catch (e) {
+      motivo = String(corpo || "").slice(0, 200);
+    }
+    var aiuto = "";
+    if (statoHttp === 401) {
+      aiuto = "l'accesso è scaduto: premi «Rinnova l'accesso»";
+    } else if (statoHttp === 403 && /quota/i.test(motivo + dettaglio)) {
+      aiuto = "quota esaurita per oggi: si rinnova a mezzanotte ora del Pacifico";
+    } else if (statoHttp === 403) {
+      aiuto = "il canale non è abilitato ai caricamenti via API, o l'app non è verificata";
+    } else if (statoHttp === 400) {
+      aiuto = "i metadati non vanno bene: controlla titolo, tag e categoria";
+    } else if (statoHttp === 0) {
+      aiuto = "richiesta bloccata: di solito è l'origine non autorizzata nel Client ID";
+    }
+    if (!motivo && statoHttp === 0) motivo = "la richiesta non è arrivata a YouTube";
+    return (motivo || "errore " + statoHttp) + (dettaglio ? " · " + dettaglio : "") +
+      (aiuto ? " — " + aiuto : "");
+  }
+
+  function inviaFile(urlSessione) {
+    return new Promise(function (ok, ko) {
+      var xhr = new XMLHttpRequest();
+      xhr.open("PUT", urlSessione, true);
+      xhr.setRequestHeader("Content-Type", stato.file.type || "video/webm");
+      xhr.upload.onprogress = function (evento) {
+        if (!evento.lengthComputable) return;
+        var percento = Math.round((evento.loaded / evento.total) * 100);
+        avanzamento.style.width = percento + "%";
+        pill("carico · " + percento + "%", "busy");
+      };
+      xhr.onload = function () {
+        if (xhr.status >= 200 && xhr.status < 300) ok(xhr.responseText);
+        else ko(new Error(messaggioDaErrore(xhr.responseText, xhr.status)));
+      };
+      xhr.onerror = function () { ko(new Error(messaggioDaErrore("", 0))); };
+      xhr.send(stato.file);
+    });
+  }
+  function carica() {
+    if (stato.occupato || !stato.file) return;
+    if (!tokenValido()) {
+      segnala("prima premi «Collega Google»: senza accesso non si carica", true);
+      return;
+    }
+    var titolo = pulito(campi.titolo.value).trim();
+    if (!titolo) {
+      segnala("il titolo è vuoto: YouTube non prende un video senza titolo", true);
+      return;
+    }
+    var tag = tagDaTesto(campi.tag.value);
+    if (misuraTag(campi.tag.value) > 500) {
+      segnala("i tag passano i 500 caratteri: accorciali", true);
+      return;
+    }
+
+    stato.occupato = true;
+    aggiornaPulsanti();
+    esito.hidden = true;
+    avanzamentoBox.hidden = false;
+    avanzamento.style.width = "0%";
+    pill("apro la sessione", "busy");
+    $("consegna-stato").textContent = "carico…";
+
+    var metadati = {
+      snippet: {
+        title: titolo.slice(0, 100),
+        description: pulito(campi.descrizione.value).slice(0, 5000),
+        tags: tag,
+        categoryId: campi.categoria.value
+      },
+      status: {
+        privacyStatus: campi.visibilita.value,
+        selfDeclaredMadeForKids: false
+      }
+    };
+
+    fetch(API + "?uploadType=resumable&part=snippet,status", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + stato.token,
+        "Content-Type": "application/json; charset=UTF-8",
+        "X-Upload-Content-Length": String(stato.file.size),
+        "X-Upload-Content-Type": stato.file.type || "video/webm"
+      },
+      body: JSON.stringify(metadati)
+    }).then(function (risposta) {
+      if (!risposta.ok) {
+        return risposta.text().then(function (corpo) {
+          throw new Error(messaggioDaErrore(corpo, risposta.status));
+        });
+      }
+      var urlSessione = risposta.headers.get("location");
+      if (!urlSessione) throw new Error("YouTube non ha aperto la sessione di caricamento");
+      pill("carico", "busy");
+      return inviaFile(urlSessione);
+    }).then(function (corpo) {
+      var dati = {};
+      try { dati = JSON.parse(corpo); } catch (e) { dati = {}; }
+      var id = dati.id || "";
+      stato.occupato = false;
+      aggiornaPulsanti();
+      avanzamento.style.width = "100%";
+      pill("caricato", "ok");
+      $("consegna-stato").textContent = "fatto";
+      if (id) {
+        mostraEsito(
+          "<strong>Il video è sul canale.</strong><br>" +
+          "Lo trovi qui: <a href=\"https://youtu.be/" + id + "\" target=\"_blank\" rel=\"noopener\">" +
+          "youtu.be/" + id + "</a>" +
+          "<code>https://www.youtube.com/watch?v=" + id + "</code>" +
+          "Nel titolo e nei tag puoi ancora ritoccare tutto da YouTube Studio, ma il grosso è fatto.",
+          "is-ok"
+        );
+        segnala("caricato: youtu.be/" + id);
+      } else {
+        mostraEsito("<strong>YouTube ha preso il file</strong> ma non ha detto l'indirizzo: " +
+          "aprilo da YouTube Studio.", "is-ok");
+      }
+    }).catch(function (errore) {
+      stato.occupato = false;
+      aggiornaPulsanti();
+      pill("non caricato");
+      $("consegna-stato").textContent = "scheda pronta";
+      mostraEsito("<strong>Non è passata.</strong><br>" + (errore.message || "errore sconosciuto") +
+        "<br>La scheda resta qui: puoi riprovare, oppure scaricarla e fare a mano.", "is-ko");
+      segnala(errore.message || "caricamento fallito", true);
+    });
+  }
+
+  btnCarica.addEventListener("click", carica);
+
+  /* --- avvio --------------------------------------------------------------- */
+  leggiScheda();
+  try {
+    var idSalvato = localStorage.getItem(CHIAVE_CLIENT);
+    if (idSalvato) campoClient.value = idSalvato;
+  } catch (errore) {
+    // pazienza: l'ID si riscrive
+  }
+  segnaClient();
+  if (!leggiModulo()) {
+    // Prima volta: l'anno è quello di oggi e il produttore sei tu.
+    tb.anno.value = String(new Date().getFullYear());
+    tb.produttori.value = "Raedius";
+  }
+  /* Il brano scelto nell'archivio (tasto «YouTube pack»): i parametri vincono
+     sulla memoria e, con «componi», la scheda è già scritta. */
+  moduloDallIndirizzo();
+  aggiornaModulo();
+  aggiornaConti();
+  aggiornaPulsanti();
+  pill("nessun video");
+  if (location.protocol === "file:") {
+    segnala("Aperta da file:// — la scheda e il .txt funzionano, il caricamento ha bisogno di strumenti/serve.py", true);
+  }
+})();
+</script>
+</body>
+</html>
