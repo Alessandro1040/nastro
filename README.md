@@ -186,7 +186,12 @@ tenendo il progetto e **Componi la scena** per portarlo fino ai livelli.
 (lo stesso del trasporto sotto il palco: riporta la timeline all'inizio, sospende il
 loop e si ferma da sola alla fine, e il file esce in WebM, VP9 + Opus, che è il formato
 in cui MediaRecorder scrive) e **Pubblica su YouTube**, che apre `pubblica.html` dove
-quel file si carica. Sotto, **Azzera tutto** svuota il progetto.
+quel file si carica. Sotto, **Azzera tutto** svuota il progetto. Il file scaricato
+finisce nella cartella **Download** del browser, col nome `nastro-AAAAMMGG-HHMMSS.webm`:
+per il caricamento va trascinato lì dentro dal Finder (il browser non può passarlo da
+solo all'altra pagina). I WebM di MediaRecorder non scrivono la durata
+nell'intestazione — `pubblica.html` la mostra come «durata sconosciuta» — e si
+sistemano senza ricodificare: `ffmpeg -i nastro.webm -c copy nastro-pronto.webm`.
 
 ## Come funziona
 

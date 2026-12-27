@@ -1172,6 +1172,10 @@
           <b>WebM</b> (MP4 dove il browser lo preferisce). Per un MP4 universale:
           <code>ffmpeg -i nastro.webm -c:v libx264 -c:a aac out.mp4</code>.
           <br>
+          I WebM di MediaRecorder non scrivono la durata nell'intestazione: se il player
+          dice «durata sconosciuta» si rimuxa senza ricodificare,
+          <code>ffmpeg -i nastro.webm -c copy nastro-pronto.webm</code>.
+          <br>
           Il frame è 16:9: a <b>2160p</b> sono 3840 × 2160, gli stessi pixel del video di
           4K, quindi la neve ci sta dentro senza ingrandirla. Ogni passaggio della catena
           costa quattro volte 1080p: se la scena scatta, scendi a 1080p per montare e
@@ -1751,14 +1755,14 @@
   }
 
   let timerVassoio = 0;
-  function avviso(testo, errore) {
+  function avviso(testo, errore, tenuta) {
     dom.vassoio.textContent = testo;
     dom.vassoio.classList.toggle("is-errore", !!errore);
     dom.vassoio.classList.add("is-visibile");
     clearTimeout(timerVassoio);
     timerVassoio = setTimeout(function () {
       dom.vassoio.classList.remove("is-visibile");
-    }, 4200);
+    }, tenuta || 4200);
   }
   function segnala(testo, tipo) {
     dom.pillTesto.textContent = testo;
@@ -5555,8 +5559,11 @@
       link.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 6000);
       parti = [];
-      avviso("Registrazione salvata: " + nome + " (" +
-        (blob.size / 1048576).toFixed(1).replace(".", ",") + " MB).", false);
+      /* Il file non finisce nel progetto, finisce nella cartella dei download del
+         browser: l'avviso lo dice, e resta acceso abbastanza da poterlo leggere. */
+      avviso("Registrazione salvata in Download: " + nome + " (" +
+        (blob.size / 1048576).toFixed(1).replace(".", ",") + " MB). " +
+        "Trascinala in «Pubblica su YouTube».", false, 12000);
     };
 
     stato.registrando = true;
